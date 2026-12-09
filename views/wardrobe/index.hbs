@@ -4,7 +4,12 @@
   <div class="flex items-center justify-between mb-6 px-2">
     <h1 class="text-2xl font-bold">{{t 'lang.WARDROBE'}}</h1>
     {{#if canEdit}}
-    <a href="/wardrobe/new{{#if viewOwner}}?ownerId={{viewOwner}}{{/if}}" class="btn btn-primary btn-sm">+ {{t 'lang.NEW_GARMENT'}}</a>
+    <div class="flex items-center gap-2">
+      {{#unless viewOwner}}
+      <a href="/wardrobe/import" class="btn btn-ghost btn-sm">{{t 'lang.IMPORT_BULK'}}</a>
+      {{/unless}}
+      <a href="/wardrobe/new{{#if viewOwner}}?ownerId={{viewOwner}}{{/if}}" class="btn btn-primary btn-sm">+ {{t 'lang.NEW_GARMENT'}}</a>
+    </div>
     {{/if}}
   </div>
 

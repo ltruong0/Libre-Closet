@@ -11,6 +11,7 @@
  */
 
 let activeProgressHandler = null;
+let preloadPromise = null;
 
 export const isBgRemovalEnabled = () => localStorage.getItem('bgRemovalEnabled') !== 'false';
 
@@ -86,7 +87,7 @@ import { openMaskEditor } from '/js/mask-editor.js';
 
 export const initBackgroundRemoval = async () => {
   try {
-    mod.preload(config).then(() => {
+    preloadPromise = mod.preload(config).then(() => {
       console.log('Asset preloading succeeded');
     });
   } catch (err) {
@@ -95,6 +96,20 @@ export const initBackgroundRemoval = async () => {
     console.warn('[bg-removal] Failed to load background-removal module:', err);
     return;
   }
+};
+
+/**
+ * Removes the background of an image without any UI, for callers that
+ * process several images in a row (bulk import). The image is square-padded
+ * first so the result matches what a single garment upload produces.
+ * @param {Blob} blob
+ * @returns {Promise<Blob>}
+ */
+export const removeBackgroundFromBlob = async (blob) => {
+  // Starting a removal while the model is still preloading initialises the
+  // ONNX session twice at once, which never settles. Wait for the preload.
+  await preloadPromise?.catch(() => undefined);
+  return removeBackground(await squarePadBlob(blob), config);
 };
 
 export const wireUpPhotoInput = async () => {
@@ -241,6 +256,7 @@ export default {
   initBackgroundRemoval,
   wireUpPhotoInput,
   wireUpEditMaskBtn,
+  removeBackgroundFromBlob,
 };
 
 // Preload clientside background removal models

@@ -1,0 +1,95 @@
+{{>navbar}}
+
+<main class="p-4 pt-20 pb-24 max-w-lg mx-auto">
+  <div class="flex items-center gap-3 mb-4">
+    <a href="/wardrobe" class="btn btn-ghost btn-sm btn-circle" aria-label="{{t 'lang.CANCEL'}}">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+      </svg>
+    </a>
+    <h1 class="text-2xl font-bold">{{t 'lang.IMPORT_TITLE'}}</h1>
+  </div>
+
+  <p class="mb-2">{{t 'lang.IMPORT_INTRO'}}</p>
+  <p class="text-sm text-base-content/60 mb-4">{{t 'lang.IMPORT_TIP_SPACING'}}</p>
+
+  <div class="alert {{#if aiEnabled}}alert-success{{/if}} alert-soft text-sm mb-6">
+    {{#if aiEnabled}}{{t 'lang.IMPORT_AI_ON'}}{{else}}{{t 'lang.IMPORT_AI_OFF'}}{{/if}}
+  </div>
+
+  <form
+    method="POST"
+    action="/wardrobe/import"
+    enctype="multipart/form-data"
+    class="flex flex-col gap-4"
+    id="importUploadForm"
+  >
+    <div class="form-control">
+      <label class="label" for="importPhotos">
+        <span class="label-text">{{t 'lang.IMPORT_CHOOSE_PHOTOS'}}</span>
+      </label>
+      <input
+        id="importPhotos"
+        type="file"
+        name="photos"
+        accept="image/*"
+        multiple
+        required
+        class="file-input file-input-bordered w-full"
+      />
+      <p class="text-xs text-base-content/60 mt-1">{{t 'lang.IMPORT_MAX_PHOTOS'}} {{maxPhotos}}</p>
+    </div>
+    <button
+      type="submit"
+      class="btn btn-primary"
+      id="importUploadBtn"
+      data-text-busy="{{t 'lang.IMPORT_UPLOADING'}}"
+    >
+      {{t 'lang.IMPORT_UPLOAD'}}
+    </button>
+  </form>
+
+  {{#if batches.length}}
+  <h2 class="text-lg font-semibold mt-10 mb-3">{{t 'lang.IMPORT_RESUME'}}</h2>
+  <ul class="flex flex-col gap-3">
+    {{#each batches}}
+    <li class="card card-side bg-base-100 shadow-sm items-center p-2 gap-3" data-batch-id="{{this.id}}">
+      {{#if this.previewUrl}}
+      <img src="{{this.previewUrl}}" alt="" class="w-16 h-16 object-cover rounded" loading="lazy" />
+      {{/if}}
+      <div class="flex-1 text-sm">
+        <div>{{formatDate this.createdAt}}</div>
+        <div class="text-base-content/60">{{this.itemCount}} {{t 'lang.IMPORT_RESUME_ITEMS'}}</div>
+      </div>
+      <a
+        href="/wardrobe/import/{{this.id}}/{{#if this.isReview}}review{{else}}boxes{{/if}}"
+        class="btn btn-primary btn-sm"
+      >{{t 'lang.IMPORT_CONTINUE'}}</a>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm import-discard"
+        data-confirm="{{t 'lang.IMPORT_DISCARD_CONFIRM'}}"
+      >{{t 'lang.IMPORT_DISCARD'}}</button>
+    </li>
+    {{/each}}
+  </ul>
+  {{/if}}
+</main>
+
+{{>dock}}
+
+<script>
+  document.getElementById('importUploadForm').addEventListener('submit', function () {
+    var btn = document.getElementById('importUploadBtn');
+    btn.textContent = btn.dataset.textBusy;
+    btn.classList.add('btn-disabled');
+  });
+  document.querySelectorAll('.import-discard').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      if (!window.confirm(btn.dataset.confirm)) return;
+      var row = btn.closest('[data-batch-id]');
+      var res = await fetch('/wardrobe/import/' + row.dataset.batchId + '/discard', { method: 'POST' });
+      if (res.ok) row.remove();
+    });
+  });
+</script>

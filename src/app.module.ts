@@ -16,6 +16,7 @@ import { AcceptLanguageResolver, I18nModule } from 'nestjs-i18n';
 import { OpenGraphModule } from './open-graph/open-graph.module';
 import { WardrobeModule } from './wardrobe/wardrobe.module';
 import { WardrobeShareModule } from './wardrobe-share/wardrobe-share.module';
+import { ImportModule } from './import/import.module';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { User } from './dal/entity/user.entity';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -89,6 +90,14 @@ import { ViewContextModule } from './view-context/view-context.module';
           .integer()
           .min(60000)
           .default(1800000),
+        // Optional AI assistance for bulk import. Any OpenAI-compatible
+        // vision endpoint works (Ollama, OpenAI, LM Studio, ...). The feature
+        // is off unless both AI_BASE_URL and AI_MODEL are set.
+        AI_BASE_URL: Joi.string().uri().optional().allow(''),
+        AI_MODEL: Joi.string().optional().allow(''),
+        AI_DETECT_MODEL: Joi.string().optional().allow(''),
+        AI_API_KEY: Joi.string().optional().allow(''),
+        AI_TIMEOUT_MS: Joi.number().integer().min(1000).default(120000),
         DATA_PATH: Joi.string().default(path.join(process.cwd(), 'data')),
         DATABASE_TYPE: Joi.string()
           .valid('sqlite', 'postgres')
@@ -192,6 +201,7 @@ import { ViewContextModule } from './view-context/view-context.module';
     WeatherModule,
     WardrobeModule,
     WardrobeShareModule,
+    ImportModule,
     ViewContextModule,
   ],
   controllers: [AppController],

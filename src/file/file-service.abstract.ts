@@ -60,6 +60,25 @@ export abstract class FileService implements FileServiceInterface {
     await storePromise;
   }
 
+  /**
+   * Stores an in-memory image under the given name without creating a File
+   * record. Used for intermediate artefacts such as bulk import sources.
+   */
+  async storeBuffer(fileName: string, buffer: Buffer): Promise<void> {
+    await this.store(fileName, Readable.from([buffer]));
+  }
+
+  /** Reads a stored file fully into memory. */
+  async getBuffer(fileName: string): Promise<Buffer> {
+    const stream = await this.get(fileName);
+    if (!stream) throw new Error(`File not found: ${fileName}`);
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
   abstract deleteById(fileId: any, userId: any): Promise<any>;
   abstract get(fileName: string): Promise<Readable | undefined>;
   abstract getByShareableId(shareableId: string): Promise<Readable | undefined>;

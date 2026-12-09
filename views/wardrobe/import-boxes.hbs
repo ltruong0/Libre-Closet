@@ -1,0 +1,103 @@
+{{>navbar}}
+
+<style>
+  .ib-stage { position: relative; user-select: none; -webkit-user-select: none; line-height: 0; }
+  .ib-stage img { width: 100%; display: block; border-radius: 0.5rem; -webkit-user-drag: none; }
+  .ib-layer { position: absolute; inset: 0; cursor: crosshair; }
+  .ib-layer.ib-drawing { touch-action: none; }
+  .ib-box {
+    position: absolute; box-sizing: border-box; touch-action: none; cursor: move;
+    border: 2px solid var(--color-primary);
+    background: color-mix(in oklch, var(--color-primary) 12%, transparent);
+  }
+  .ib-box.ib-selected {
+    border-color: var(--color-accent);
+    background: color-mix(in oklch, var(--color-accent) 18%, transparent);
+    z-index: 2;
+  }
+  .ib-label {
+    position: absolute; left: -2px; top: -2px; max-width: calc(100% - 1.5rem);
+    padding: 0 0.35rem; font-size: 0.7rem; line-height: 1.25rem; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+    background: var(--color-primary); color: var(--color-primary-content);
+  }
+  .ib-selected .ib-label { background: var(--color-accent); color: var(--color-accent-content); }
+  .ib-delete {
+    /* Above the corner handle, whose grab area overlaps this corner. */
+    position: absolute; right: 2px; top: 2px; width: 1.5rem; height: 1.5rem; z-index: 3;
+    border: 0; padding: 0; border-radius: 0.25rem; font-size: 1rem; line-height: 1.5rem; cursor: pointer;
+    background: var(--color-error); color: var(--color-error-content);
+  }
+  /* Handles are larger than they look so they are easy to grab by finger. */
+  .ib-handle { position: absolute; width: 2rem; height: 2rem; touch-action: none; }
+  .ib-handle::after {
+    content: ''; position: absolute; inset: 0.6rem; border-radius: 9999px;
+    background: var(--color-base-100); border: 2px solid var(--color-primary);
+  }
+  .ib-handle[data-corner='nw'] { left: -1rem; top: -1rem; cursor: nwse-resize; }
+  .ib-handle[data-corner='ne'] { right: -1rem; top: -1rem; cursor: nesw-resize; }
+  .ib-handle[data-corner='sw'] { left: -1rem; bottom: -1rem; cursor: nesw-resize; }
+  .ib-handle[data-corner='se'] { right: -1rem; bottom: -1rem; cursor: nwse-resize; }
+  .ib-handle[data-corner='nw'], .ib-handle[data-corner='ne'] { z-index: 1; }
+</style>
+
+<main class="p-4 pt-20 pb-44 max-w-3xl mx-auto">
+  <div class="flex items-center gap-3 mb-2">
+    <a href="/wardrobe/import" class="btn btn-ghost btn-sm btn-circle" aria-label="{{t 'lang.CANCEL'}}">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+      </svg>
+    </a>
+    <h1 class="text-xl font-bold">{{t 'lang.IMPORT_STEP_BOXES'}}</h1>
+  </div>
+  <p class="text-sm text-base-content/70 mb-4">{{t 'lang.IMPORT_BOXES_HELP'}}</p>
+
+  <div class="flex flex-col gap-8">
+    {{#each batch.photos}}
+    <section class="ib-photo" data-photo-id="{{this.id}}">
+      <div class="ib-status text-sm mb-2 hidden" role="status">
+        <span class="loading loading-spinner loading-xs align-middle"></span>
+        <span class="align-middle">{{t 'lang.IMPORT_DETECTING'}}</span>
+      </div>
+      <div class="ib-failed alert alert-warning alert-soft text-sm mb-2 hidden">
+        {{t 'lang.IMPORT_DETECT_FAILED'}}
+      </div>
+      <div class="ib-stage">
+        <img src="{{this.url}}" alt="" width="{{this.width}}" height="{{this.height}}" draggable="false" />
+        <div class="ib-layer"></div>
+      </div>
+    </section>
+    {{/each}}
+  </div>
+</main>
+
+<div class="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 bg-base-100 border-t border-base-300 z-20 px-4 py-2">
+  <div class="max-w-3xl mx-auto flex flex-wrap items-center gap-2">
+    <button
+      type="button"
+      id="ibDraw"
+      class="btn btn-sm"
+      aria-pressed="false"
+      data-text-idle="{{t 'lang.IMPORT_DRAW_BOX'}}"
+      data-text-active="{{t 'lang.IMPORT_DRAWING'}}"
+    >{{t 'lang.IMPORT_DRAW_BOX'}}</button>
+    <button type="button" id="ibClear" class="btn btn-ghost btn-sm">{{t 'lang.IMPORT_CLEAR_BOXES'}}</button>
+    <span class="text-sm text-base-content/60 ml-auto"><span id="ibCount">0</span> {{t 'lang.IMPORT_BOX_COUNT'}}</span>
+    <button
+      type="button"
+      id="ibNext"
+      class="btn btn-primary btn-sm"
+      data-text-busy="{{t 'lang.IMPORT_CROPPING'}}"
+      data-text-empty="{{t 'lang.IMPORT_NEED_BOX'}}"
+      data-text-error="{{t 'lang.IMPORT_ERROR'}}"
+    >{{t 'lang.IMPORT_NEXT_DETAILS'}}</button>
+  </div>
+  <p id="ibError" class="max-w-3xl mx-auto text-sm text-error mt-1 hidden" role="alert"></p>
+</div>
+
+{{>dock}}
+
+<script>
+  window.IMPORT_BATCH_ID = {{batch.id}};
+</script>
+<script type="module" src="/js/import-boxes.js"></script>

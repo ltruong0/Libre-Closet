@@ -74,6 +74,7 @@ Note, these screenshots are taken of the web application viewed as an installed 
 - **Garment catalog** - name, category, brand, size, colors, notes, photo
 - **Customizable categories** - custom category support with filtering and input suggestion as you type
 - **Outfit builder** - combine garments into saved looks with the Clueless inspired outfit builder
+- **Bulk import** - photograph several garments laid out together, confirm a box around each one, and add them all at once; an optional vision model proposes the boxes and fills in the details
 - **Outfit Scheduling** - schedule out multiple outfits for given days through the week and get a view of what you've worn
 - **Weather Forecasting** - see weather forecasts while scheduling outfits for your important upcoming days
 - **Image Background Removal** - Images automatically have their backgrounds removed and optimized WebP upon upload
@@ -158,6 +159,11 @@ npm run start:prod
 | `PWA_ENABLED`                      | Enable service worker and PWA install prompt   | `false`        | `true`                                                                                    |
 | `SUPPORTER_PROMPT_ENABLED`         | Show the "support the project" nudge modal     | `true`         | `false`                                                                                   |
 | `WEATHER_CACHE_TTL_MS`             | How long Open-Meteo forecasts are cached (ms)  | `1800000`      | `3600000`                                                                                 |
+| `AI_BASE_URL`                      | OpenAI-compatible API base for bulk import AI  | -              | `http://ollama:11434/v1`                                                                  |
+| `AI_MODEL`                         | Vision model that describes each garment       | -              | `qwen2.5vl:7b`                                                                            |
+| `AI_DETECT_MODEL`                  | Vision model that finds garments in a photo    | `AI_MODEL`     | `qwen2.5vl:7b`                                                                            |
+| `AI_API_KEY`                       | Bearer token for the AI endpoint, if it needs one | -           | `sk-...`                                                                                  |
+| `AI_TIMEOUT_MS`                    | Timeout for a single AI request (ms)           | `120000`       | `60000`                                                                                   |
 | `ACCESS_TOKEN_SECRET`              | JWT signing secret - **change for production** | `ChangeMe!`    | `u9n8c2y847rfctb23468tcb689f243`                                                          |
 | `DATABASE_TYPE`                    | `sqlite` or `postgres`                         | `sqlite`       | `postgres`                                                                                |
 | `DATABASE_HOST`                    | Postgres host                                  | -              | `192.168.10.5`                                                                            |
@@ -191,6 +197,34 @@ npx web-push generate-vapid-keys
 ```
 
 ---
+
+## Bulk import
+
+**Wardrobe → Bulk import** adds many garments from a few photos:
+
+1. **Upload** one or more photos. Each can show several items laid out flat.
+2. **Check the boxes.** Every box becomes one garment. Move, resize, delete or draw boxes until each item has its own.
+3. **Check the details.** One card per item with the usual garment fields. Untick anything you do not want, then add the rest to your wardrobe.
+
+An unfinished import is kept and can be resumed from the Bulk import page.
+
+### AI assistance (optional)
+
+Without any configuration the wizard is fully manual. Set `AI_BASE_URL` and `AI_MODEL` to have a vision model propose the boxes in step 2 and pre-fill the fields in step 3. Everything it suggests stays editable.
+
+Any OpenAI-compatible `/chat/completions` endpoint that accepts images works. For a fully self-hosted setup with [Ollama](https://ollama.com/):
+
+```bash
+ollama pull qwen2.5vl:7b
+```
+
+```yaml
+environment:
+  AI_BASE_URL: http://ollama:11434/v1
+  AI_MODEL: qwen2.5vl:7b
+```
+
+The model used for step 2 must be able to output bounding boxes ("grounding"); many general vision models cannot. `AI_DETECT_MODEL` lets you use a different model for that step than for describing garments. Photos are sent only to the endpoint you configure.
 
 ## Development
 

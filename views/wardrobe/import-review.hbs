@@ -1,0 +1,130 @@
+{{>navbar}}
+
+<main class="p-4 pt-20 pb-48 max-w-5xl mx-auto">
+  <div class="flex items-center gap-3 mb-2">
+    <a
+      href="/wardrobe/import/{{batch.id}}/boxes"
+      class="btn btn-ghost btn-sm btn-circle ir-back"
+      aria-label="{{t 'lang.IMPORT_BACK_TO_BOXES'}}"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+      </svg>
+    </a>
+    <h1 class="text-xl font-bold">{{t 'lang.IMPORT_STEP_REVIEW'}}</h1>
+  </div>
+  <p class="text-sm text-base-content/70 mb-4">{{t 'lang.IMPORT_REVIEW_HELP'}}</p>
+
+  <datalist id="category-suggestions">
+    {{#each categories}}
+    <option value="{{this.value}}"></option>
+    {{/each}}
+  </datalist>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    {{#each items}}
+    <article
+      class="card bg-base-100 shadow-sm p-3 import-card"
+      data-item-id="{{this.id}}"
+      data-ai-status="{{this.aiStatus}}"
+      data-crop-url="{{this.cropUrl}}"
+      data-has-nobg="{{this.hasNobg}}"
+    >
+      <div class="flex gap-3 mb-2">
+        <figure class="w-28 h-28 shrink-0 bg-base-200 rounded overflow-hidden">
+          <img
+            class="ir-thumb object-contain w-full h-full"
+            src="{{#if this.hasNobg}}/file/nobg/{{this.cropFileName}}{{else}}{{this.cropUrl}}{{/if}}"
+            alt=""
+            loading="lazy"
+          />
+        </figure>
+        <div class="flex-1 min-w-0 flex flex-col gap-2">
+          <label class="label cursor-pointer justify-start gap-2 p-0">
+            <input type="checkbox" class="checkbox checkbox-primary checkbox-sm ir-include" checked />
+            <span class="label-text">{{t 'lang.IMPORT_INCLUDE'}}</span>
+          </label>
+          <div class="ir-ai-pending text-xs text-base-content/70 hidden" role="status">
+            <span class="loading loading-spinner loading-xs align-middle"></span>
+            <span class="align-middle">{{t 'lang.IMPORT_AI_WORKING'}}</span>
+          </div>
+          <div class="ir-ai-done badge badge-info badge-soft badge-sm hidden">{{t 'lang.IMPORT_AI_FILLED'}}</div>
+          <div class="ir-ai-failed badge badge-warning badge-soft badge-sm hidden">{{t 'lang.IMPORT_AI_FAILED'}}</div>
+          <input
+            type="text"
+            data-field="name"
+            class="input input-bordered input-sm w-full"
+            value="{{this.name}}"
+            placeholder="{{t 'lang.NAME'}}"
+            aria-label="{{t 'lang.NAME'}}"
+          />
+        </div>
+      </div>
+
+      <div class="ir-fields flex flex-col gap-2">
+        <div class="form-control">
+          <label class="label py-1"><span class="label-text">{{t 'lang.CATEGORY'}} *</span></label>
+          <input
+            type="text"
+            data-field="category"
+            list="category-suggestions"
+            class="input input-bordered input-sm w-full"
+            value="{{this.category}}"
+            placeholder="{{t 'lang.TYPE_OR_SELECT_CATEGORY'}}"
+            autocomplete="off"
+          />
+        </div>
+
+        {{> colorMultiSelect colors=../colors garment=this}}
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="form-control">
+            <label class="label py-1"><span class="label-text">{{t 'lang.BRAND'}}</span></label>
+            <input type="text" data-field="brand" class="input input-bordered input-sm w-full" value="{{this.brand}}" />
+          </div>
+          <div class="form-control">
+            <label class="label py-1"><span class="label-text">{{t 'lang.SIZE'}}</span></label>
+            <input type="text" data-field="size" class="input input-bordered input-sm w-full" value="{{this.size}}" placeholder="M, 32…" />
+          </div>
+        </div>
+
+        <div class="form-control">
+          <label class="label py-1"><span class="label-text">{{t 'lang.NOTES'}}</span></label>
+          <textarea data-field="notes" class="textarea textarea-bordered textarea-sm w-full" rows="2">{{this.notes}}</textarea>
+        </div>
+      </div>
+    </article>
+    {{/each}}
+  </div>
+</main>
+
+<div class="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 bg-base-100 border-t border-base-300 z-20 px-4 py-2">
+  <div class="max-w-5xl mx-auto flex flex-wrap items-center gap-2">
+    <a href="/wardrobe/import/{{batch.id}}/boxes" class="btn btn-ghost btn-sm ir-back">{{t 'lang.IMPORT_BACK_TO_BOXES'}}</a>
+    {{#if aiEnabled}}
+    <button type="button" id="irAutofill" class="btn btn-sm">{{t 'lang.IMPORT_AUTOFILL'}}</button>
+    {{/if}}
+    <span id="irNobg" class="text-xs text-base-content/60 hidden" role="status">
+      <span class="loading loading-spinner loading-xs align-middle"></span>
+      <span class="align-middle">{{t 'lang.IMPORT_NOBG_PROGRESS'}} <span id="irNobgCount"></span></span>
+    </span>
+    <button
+      type="button"
+      id="irCommit"
+      class="btn btn-primary btn-sm ml-auto"
+      data-text-busy="{{t 'lang.IMPORT_CREATING'}}"
+      data-text-waiting="{{t 'lang.IMPORT_NOBG_WAITING'}}"
+      data-text-error="{{t 'lang.IMPORT_ERROR'}}"
+    >{{t 'lang.IMPORT_CREATE'}} (<span id="irCount">0</span>)</button>
+    <button type="button" id="irSkipNobg" class="btn btn-ghost btn-sm hidden">{{t 'lang.IMPORT_NOBG_SKIP'}}</button>
+  </div>
+  <p id="irError" class="max-w-5xl mx-auto text-sm text-error mt-1 hidden" role="alert"></p>
+</div>
+
+{{>dock}}
+
+<script>
+  window.IMPORT_BATCH_ID = {{batch.id}};
+  window.IMPORT_BATCH_STATUS = '{{batch.status}}';
+</script>
+<script type="module" src="/js/import-review.js"></script>
