@@ -1,5 +1,5 @@
 /**
- * Box editor for the bulk import wizard (step 2).
+ * Box editor for the bulk import wizard (step 3).
  *
  * Every box is one garment-to-be. Boxes are kept as fractions (0..1) of the
  * photo so they are independent of how large the photo is displayed.
@@ -206,6 +206,11 @@ function initPhoto(section) {
 
 /** Merges server state: shows new AI proposals and per-photo progress. */
 function applyState(state) {
+  // Photos have not been through rotate and crop yet: that step comes first.
+  if (state.status === 'prepare') {
+    location.replace(`/wardrobe/import/${batchId}/prepare`);
+    return false;
+  }
   let pending = false;
   for (const serverPhoto of state.photos) {
     const photo = photos.get(serverPhoto.id);

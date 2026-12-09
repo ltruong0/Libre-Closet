@@ -11,6 +11,8 @@ import { User } from './user.entity';
 import { ImportPhoto } from './import-photo.entity';
 
 export enum ImportBatchStatus {
+  /** Photos are uploaded; the user may rotate and crop them before AI runs. */
+  PREPARE = 'prepare',
   /** The user is confirming the boxes drawn around each garment. */
   BOXES = 'boxes',
   /** Boxes are confirmed and cropped; the user is filling in details. */

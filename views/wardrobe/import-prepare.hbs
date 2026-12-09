@@ -1,0 +1,100 @@
+{{>navbar}}
+
+<style>
+  .ip-stage {
+    position: relative; overflow: hidden; line-height: 0; border-radius: 0.5rem;
+    user-select: none; -webkit-user-select: none; background: var(--color-base-300);
+  }
+  .ip-stage img {
+    position: absolute; left: 50%; top: 50%; max-width: none; -webkit-user-drag: none;
+    transform: translate(-50%, -50%);
+  }
+  /* The crop frame itself lets touches through, so the page still scrolls;
+     only its corner handles are draggable. */
+  .ip-crop {
+    position: absolute; box-sizing: border-box; pointer-events: none;
+    border: 2px solid var(--color-base-100);
+    box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.55);
+  }
+  .ip-handle {
+    position: absolute; width: 2.75rem; height: 2.75rem; pointer-events: auto; touch-action: none;
+  }
+  .ip-handle::after {
+    content: ''; position: absolute; width: 1.25rem; height: 1.25rem; box-sizing: border-box;
+    border: 0 solid var(--color-primary);
+  }
+  .ip-handle[data-corner='nw'] { left: -2px; top: -2px; cursor: nwse-resize; }
+  .ip-handle[data-corner='ne'] { right: -2px; top: -2px; cursor: nesw-resize; }
+  .ip-handle[data-corner='sw'] { left: -2px; bottom: -2px; cursor: nesw-resize; }
+  .ip-handle[data-corner='se'] { right: -2px; bottom: -2px; cursor: nwse-resize; }
+  .ip-handle[data-corner='nw']::after { left: 0; top: 0; border-left-width: 5px; border-top-width: 5px; }
+  .ip-handle[data-corner='ne']::after { right: 0; top: 0; border-right-width: 5px; border-top-width: 5px; }
+  .ip-handle[data-corner='sw']::after { left: 0; bottom: 0; border-left-width: 5px; border-bottom-width: 5px; }
+  .ip-handle[data-corner='se']::after { right: 0; bottom: 0; border-right-width: 5px; border-bottom-width: 5px; }
+</style>
+
+<main class="p-4 pt-20 pb-44 max-w-3xl mx-auto">
+  <div class="flex items-center gap-3 mb-2">
+    <a href="/wardrobe/import" class="btn btn-ghost btn-sm btn-circle" aria-label="{{t 'lang.CANCEL'}}">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+      </svg>
+    </a>
+    <h1 class="text-xl font-bold">{{t 'lang.IMPORT_STEP_PREPARE'}}</h1>
+  </div>
+  <p class="text-sm text-base-content/70 mb-4">{{t 'lang.IMPORT_PREPARE_HELP'}}</p>
+  {{#if hasBoxes}}
+  <div class="alert alert-warning alert-soft text-sm mb-4">{{t 'lang.IMPORT_PREPARE_REDO_WARNING'}}</div>
+  {{/if}}
+
+  <div class="flex flex-col gap-8">
+    {{#each batch.photos}}
+    <section class="ip-photo" data-photo-id="{{this.id}}" data-width="{{this.width}}" data-height="{{this.height}}">
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <button type="button" class="btn btn-sm ip-rotate" data-turn="-1">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+          </svg>
+          {{t 'lang.IMPORT_ROTATE_LEFT'}}
+        </button>
+        <button type="button" class="btn btn-sm ip-rotate" data-turn="1">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3" />
+          </svg>
+          {{t 'lang.IMPORT_ROTATE_RIGHT'}}
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm ip-reset ml-auto">{{t 'lang.IMPORT_RESET_PHOTO'}}</button>
+      </div>
+      <div class="ip-stage">
+        <img src="{{this.url}}" alt="" draggable="false" />
+        <div class="ip-crop">
+          <div class="ip-handle" data-corner="nw"></div>
+          <div class="ip-handle" data-corner="ne"></div>
+          <div class="ip-handle" data-corner="sw"></div>
+          <div class="ip-handle" data-corner="se"></div>
+        </div>
+      </div>
+    </section>
+    {{/each}}
+  </div>
+</main>
+
+<div class="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 bg-base-100 border-t border-base-300 z-20 px-4 py-2">
+  <div class="max-w-3xl mx-auto flex items-center gap-2">
+    <button
+      type="button"
+      id="ipNext"
+      class="btn btn-primary btn-sm ml-auto"
+      data-text-busy="{{t 'lang.IMPORT_PREPARING'}}"
+      data-text-error="{{t 'lang.IMPORT_ERROR'}}"
+    >{{t 'lang.IMPORT_NEXT_BOXES'}}</button>
+  </div>
+  <p id="ipError" class="max-w-3xl mx-auto text-sm text-error mt-1 hidden" role="alert"></p>
+</div>
+
+{{>dock}}
+
+<script>
+  window.IMPORT_BATCH_ID = {{batch.id}};
+</script>
+<script type="module" src="/js/import-prepare.js"></script>

@@ -18,11 +18,12 @@ import { Payload } from '../auth/dto/payload.dto';
 import { GarmentCategory } from '../wardrobe/garment-category.enum';
 import { GarmentColor } from '../wardrobe/garment-color.enum';
 import { GarmentService } from '../wardrobe/garment.service';
-import type { BoxesInput, DraftInput } from './import.service';
+import type { BoxesInput, DraftInput, PrepareInput } from './import.service';
 import { ImportService, MAX_IMPORT_PHOTOS } from './import.service';
 
 /**
- * Bulk import wizard: upload photos that each show several garments, confirm
+ * Bulk import wizard: upload photos that each show several garments, rotate
+ * and crop them if needed, confirm
  * a box around every garment, then fill in the details and create them all.
  */
 @UseGuards(ConditionalAuthGuard)
@@ -55,7 +56,31 @@ export class ImportController {
       }),
       this.userId(req),
     );
-    return reply.redirect(`/wardrobe/import/${batch.id}/boxes`, 303);
+    return reply.redirect(`/wardrobe/import/${batch.id}/prepare`, 303);
+  }
+
+  @Get(':id/prepare')
+  @Render('wardrobe/import-prepare')
+  async prepare(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+  ) {
+    const state = await this.importService.getState(id, this.userId(req));
+    return {
+      batch: state,
+      aiEnabled: state.aiEnabled,
+      hasBoxes: state.photos.some((photo) => photo.items.length > 0),
+    };
+  }
+
+  @Post(':id/prepare')
+  @HttpCode(200)
+  savePrepare(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: PrepareInput,
+    @Req() req: FastifyRequest,
+  ) {
+    return this.importService.preparePhotos(id, body, this.userId(req));
   }
 
   @Get(':id/boxes')

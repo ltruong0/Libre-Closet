@@ -62,7 +62,7 @@
         <div class="text-base-content/60">{{this.itemCount}} {{t 'lang.IMPORT_RESUME_ITEMS'}}</div>
       </div>
       <a
-        href="/wardrobe/import/{{this.id}}/{{#if this.isReview}}review{{else}}boxes{{/if}}"
+        href="/wardrobe/import/{{this.id}}/{{this.step}}"
         class="btn btn-primary btn-sm"
       >{{t 'lang.IMPORT_CONTINUE'}}</a>
       <button

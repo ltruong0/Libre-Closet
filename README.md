@@ -203,14 +203,15 @@ npx web-push generate-vapid-keys
 **Wardrobe → Bulk import** adds many garments from a few photos:
 
 1. **Upload** one or more photos. Each can show several items laid out flat.
-2. **Check the boxes.** Every box becomes one garment. Move, resize, delete or draw boxes until each item has its own.
-3. **Check the details.** One card per item with the usual garment fields. Untick anything you do not want, then add the rest to your wardrobe.
+2. **Rotate and crop.** Turn each photo the right way up and trim away the surroundings. Nothing is sent to the AI before this.
+3. **Check the boxes.** Every box becomes one garment. Move, resize, delete or draw boxes until each item has its own.
+4. **Check the details.** One card per item with the usual garment fields. Untick anything you do not want, then add the rest to your wardrobe.
 
 An unfinished import is kept and can be resumed from the Bulk import page.
 
 ### AI assistance (optional)
 
-Without any configuration the wizard is fully manual. Set `AI_BASE_URL` and `AI_MODEL` to have a vision model propose the boxes in step 2 and pre-fill the fields in step 3. Everything it suggests stays editable.
+Without any configuration the wizard is fully manual. Set `AI_BASE_URL` and `AI_MODEL` to have a vision model propose the boxes in step 3 and pre-fill the fields in step 4. Everything it suggests stays editable.
 
 Any OpenAI-compatible `/chat/completions` endpoint that accepts images works. For a fully self-hosted setup with [Ollama](https://ollama.com/):
 
@@ -224,7 +225,7 @@ environment:
   AI_MODEL: qwen2.5vl:7b
 ```
 
-The model used for step 2 must be able to output bounding boxes ("grounding"); many general vision models cannot. `AI_DETECT_MODEL` lets you use a different model for that step than for describing garments. Photos are sent only to the endpoint you configure.
+The model used for step 3 must be able to output bounding boxes ("grounding"); many general vision models cannot. `AI_DETECT_MODEL` lets you use a different model for that step than for describing garments. Photos are sent only to the endpoint you configure.
 
 ## Development
 

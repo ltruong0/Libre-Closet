@@ -50,7 +50,8 @@
     </a>
     <h1 class="text-xl font-bold">{{t 'lang.IMPORT_STEP_BOXES'}}</h1>
   </div>
-  <p class="text-sm text-base-content/70 mb-4">{{t 'lang.IMPORT_BOXES_HELP'}}</p>
+  <p class="text-sm text-base-content/70 mb-2">{{t 'lang.IMPORT_BOXES_HELP'}}</p>
+  <a href="/wardrobe/import/{{batch.id}}/prepare" class="link link-primary text-sm inline-block mb-4">{{t 'lang.IMPORT_BACK_TO_PREPARE'}}</a>
 
   <div class="flex flex-col gap-8">
     {{#each batch.photos}}

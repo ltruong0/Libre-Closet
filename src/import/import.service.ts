@@ -31,6 +31,8 @@ const CROP_MAX_PX = 1080;
 const CROP_PADDING = 0.02;
 const MIN_BOX = 0.02;
 const SAME_BOX_EPSILON = 0.002;
+/** A crop this close to the full photo is treated as no crop at all. */
+const FULL_CROP_EPSILON = 0.005;
 
 export const MAX_IMPORT_PHOTOS = 20;
 
@@ -40,6 +42,10 @@ export interface BoxInput {
   y: number;
   w: number;
   h: number;
+}
+
+export interface PrepareInput {
+  photos: { id: number; rotate?: number; crop?: BoxInput | null }[];
 }
 
 export interface BoxesInput {
@@ -155,7 +161,11 @@ export class ImportService implements OnApplicationBootstrap {
     return batches.map((batch) => ({
       id: batch.id,
       status: batch.status,
-      isReview: batch.status === (ImportBatchStatus.REVIEW as string),
+      step: (Object.values(ImportBatchStatus) as string[]).includes(
+        batch.status,
+      )
+        ? batch.status
+        : ImportBatchStatus.BOXES,
       createdAt: batch.createdAt,
       photoCount: batch.photos.length,
       itemCount: batch.photos
@@ -248,24 +258,121 @@ export class ImportService implements OnApplicationBootstrap {
     const em = this.em.fork();
     const batch = em.create(ImportBatch, {
       owner: userId != null ? em.getReference(User, userId) : undefined,
-      status: ImportBatchStatus.BOXES,
+      // Nothing is sent to the AI until the user has had the chance to
+      // straighten and trim the photos.
+      status: ImportBatchStatus.PREPARE,
       createdAt: new Date(),
     });
     const photos = stored.map((source) =>
       em.create(ImportPhoto, {
         batch,
         ...source,
-        detectStatus: this.aiEnabled
-          ? ImportAiStatus.PENDING
-          : ImportAiStatus.NONE,
+        detectStatus: ImportAiStatus.NONE,
       }),
     );
     await em.persistAndFlush([batch, ...photos]);
-
-    if (this.aiEnabled) {
-      void this.runDetection(photos.map((photo) => photo.id));
-    }
     return batch;
+  }
+
+  // ── Step 2: rotate and crop ───────────────────────────────────────────
+
+  /**
+   * Applies the rotation and crop chosen for each photo, then starts garment
+   * detection. Can be repeated later: a photo that is changed again loses
+   * its boxes, because they no longer line up with the picture.
+   */
+  async preparePhotos(id: number, input: PrepareInput, userId?: number) {
+    const em = this.em.fork();
+    const batch = await this.loadBatch(em, id, userId);
+    const edits = new Map(
+      (Array.isArray(input?.photos) ? input.photos : []).map((edit) => [
+        Number(edit?.id),
+        edit,
+      ]),
+    );
+
+    const staleFiles: string[] = [];
+    const staleCrops: StoredCrop[] = [];
+    const toDetect: number[] = [];
+
+    for (const photo of batch.photos) {
+      const edit = edits.get(photo.id);
+      const turns = ((Math.round(Number(edit?.rotate) / 90) % 4) + 4) % 4 || 0;
+      const crop = edit?.crop ? this.sanitizeBox(edit.crop) : undefined;
+      const cropped =
+        !!crop &&
+        (crop.x > FULL_CROP_EPSILON ||
+          crop.y > FULL_CROP_EPSILON ||
+          crop.w < 1 - FULL_CROP_EPSILON ||
+          crop.h < 1 - FULL_CROP_EPSILON);
+      const changed = turns !== 0 || cropped;
+
+      if (changed) {
+        const source = await this.fileService.getBuffer(photo.fileName);
+        // Two passes, so the crop is unambiguously measured on the rotated
+        // picture, which is what the user saw when drawing it.
+        let pixels = sharp(source);
+        let width = photo.width;
+        let height = photo.height;
+        if (turns) {
+          const rotated = await sharp(source)
+            .rotate(turns * 90)
+            .png({ compressionLevel: 1 })
+            .toBuffer({ resolveWithObject: true });
+          pixels = sharp(rotated.data);
+          width = rotated.info.width;
+          height = rotated.info.height;
+        }
+        if (cropped) {
+          const left = Math.min(width - 1, Math.round(crop.x * width));
+          const top = Math.min(height - 1, Math.round(crop.y * height));
+          pixels = pixels.extract({
+            left,
+            top,
+            width: Math.max(
+              1,
+              Math.min(width - left, Math.round(crop.w * width)),
+            ),
+            height: Math.max(
+              1,
+              Math.min(height - top, Math.round(crop.h * height)),
+            ),
+          });
+        }
+        const { data, info } = await pixels
+          .webp({ quality: 92 })
+          .toBuffer({ resolveWithObject: true });
+        const fileName = `import-${randomUUID()}.webp`;
+        await this.fileService.storeBuffer(fileName, data);
+
+        staleFiles.push(photo.fileName);
+        photo.fileName = fileName;
+        photo.width = info.width;
+        photo.height = info.height;
+        for (const item of photo.items.getItems()) {
+          if (item.cropFileName) staleCrops.push(storedCrop(item));
+          em.remove(item);
+        }
+      }
+
+      if (
+        this.aiEnabled &&
+        (changed || photo.detectStatus === (ImportAiStatus.NONE as string))
+      ) {
+        photo.detectStatus = ImportAiStatus.PENDING;
+        toDetect.push(photo.id);
+      }
+    }
+
+    batch.status = ImportBatchStatus.BOXES;
+    await em.flush();
+    for (const fileName of staleFiles) {
+      await this.fileService.delete(fileName).catch(() => undefined);
+    }
+    await this.deleteCrops(staleCrops);
+
+    if (toDetect.length) void this.runDetection(toDetect);
+    return { id: batch.id };
   }
 
   /** Background pass: propose boxes for each photo. Never throws. */
@@ -275,8 +382,9 @@ export class ImportService implements OnApplicationBootstrap {
       try {
         const photo = await em.findOne(ImportPhoto, { id: photoId });
         if (!photo) continue;
+        const detectedFile = photo.fileName;
         const boxes = await this.aiService.detectGarments(
-          await this.fileService.getBuffer(photo.fileName),
+          await this.fileService.getBuffer(detectedFile),
         );
 
         // The user may have confirmed their own boxes, or discarded the
@@ -287,6 +395,8 @@ export class ImportService implements OnApplicationBootstrap {
           { populate: ['batch'], refresh: true },
         );
         if (!fresh) continue;
+        // Rotated or cropped again meanwhile: a newer pass owns this photo.
+        if (fresh.fileName !== detectedFile) continue;
         if (
           fresh.batch.getEntity().status === (ImportBatchStatus.BOXES as string)
         ) {
@@ -321,7 +431,7 @@ export class ImportService implements OnApplicationBootstrap {
     }
   }
 
-  // ── Step 2: boxes ─────────────────────────────────────────────────────
+  // ── Step 3: boxes ─────────────────────────────────────────────────────
 
   /**
    * Replaces the boxes of a batch with the confirmed set and crops each one.
@@ -458,7 +568,7 @@ export class ImportService implements OnApplicationBootstrap {
       .toBuffer();
   }
 
-  // ── Step 3: details ───────────────────────────────────────────────────
+  // ── Step 4: details ───────────────────────────────────────────────────
 
   /** Background pass: fill empty draft fields from the crop. Never throws. */
   private async runDescribe(itemIds: number[], userId?: number): Promise<void> {
